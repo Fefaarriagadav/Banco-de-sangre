@@ -5,6 +5,7 @@ from pantallas.principal import mostrar_principal
 from datos.configuracion import RUTA_BD
 from datos.basededatos import inicializar_base
 from pantallas.acceso_clinica import acceso_clinica
+from pantallas.inhabilitacion_validar import inhabilitar_validacion
 
 
 def iniciar_app():
@@ -15,6 +16,7 @@ def iniciar_app():
     pantalla.title("Banco de sangre") #titulo que lleva arriba de todo
     ctk.set_default_color_theme("blue") # color de los botones
     pantalla.state("zoomed") #atributos de la pantalla para que ocupe la pantalla completa
+    #pantalla.attributes('-zoomed', True) #atributo de la pantalla en linux / commentar para windows
     
     # iniciar sesión
     frame_login = ctk.CTkFrame(pantalla)
@@ -63,5 +65,8 @@ def iniciar_app():
 
     boton_hospital = ctk.CTkButton(frame_login, text="Hospital/Clinica 🏥", command=lambda: acceso_clinica(pantalla, volver_login), fg_color="red", hover_color="dimgray", width=200, height=50) #boton para que el hospital pueda ingresar a la aplicación
     boton_hospital.place(relx=0.5, rely=0.6, anchor="center")
+
+    boton_inhabilitar = ctk.CTkButton(frame_login, text="Inhabilitacion voluntaria ❌", command=lambda: inhabilitar_validacion(pantalla, volver_login),text_color="#FFFFFF", fg_color="#2D0F5B", width=200, height=50) #boton para que los donantes de inhabiliten voluntariamente
+    boton_inhabilitar.place(relx=0.5, rely=0.7, anchor="center")
 
     pantalla.mainloop() #mantiene la aplicación abierta 

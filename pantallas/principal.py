@@ -10,6 +10,7 @@ from pantallas.alertas_redistribucion import mostrar_alertas_redistribucion
 from pantallas.solicitudes_pendientes import mostrar_solicitudes_pendientes
 from servicios.despachos import consultar_solicitudes_pendientes
 from pantallas.muestras import mostrar_muestras
+from pantallas.cambiar_codigo import cambio_codigo
 import sqlite3
 
 def mostrar_principal(pantalla, nombre, rol, empleado_id, volver_login): #ventana principal una vez ya se haya ingresado sesión
@@ -147,8 +148,13 @@ def mostrar_principal(pantalla, nombre, rol, empleado_id, volver_login): #ventan
             text_color="#FFFFFF",
         )
         boton_muestras.place(x=20, y=580)
+
+
+    boton_codigo = ctk.CTkButton(menu_lateral, text="Cambiar Codigo Donante 🔐", width=210, height=45, text_color="#FFFFFF", fg_color="#2D0F5B", command=lambda: cambio_codigo(frame_contenido,rol,empleado_id))
+    boton_codigo.place(x=20, y=640)
+    
     boton_cerrar_sesion = ctk.CTkButton(menu_lateral, text="Cerrar sesión", width=210, height=45, text_color="#FFFFFF", fg_color="#FF0000", command=cerrar_sesion)
-    boton_cerrar_sesion.place(x=20, y=655)
+    boton_cerrar_sesion.place(x=20, y=700)
 
     cargar_inicio()
     
