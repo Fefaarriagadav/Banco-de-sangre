@@ -15,8 +15,8 @@ def iniciar_app():
     iniciar_actualizacion(pantalla)
     pantalla.title("Banco de sangre") #titulo que lleva arriba de todo
     ctk.set_default_color_theme("blue") # color de los botones
-    # pantalla.state("zoomed") #atributos de la pantalla para que ocupe la pantalla completa
-    pantalla.attributes('-zoomed', True) #atributo de la pantalla en linux / commentar para windows
+    pantalla.state("zoomed") #atributos de la pantalla para que ocupe la pantalla completa
+    #pantalla.attributes('-zoomed', True) #atributo de la pantalla en linux / commentar para windows
     
     # iniciar sesión
     frame_login = ctk.CTkFrame(pantalla)

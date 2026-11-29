@@ -7,8 +7,8 @@ from pantallas.stock_hospitales import mostrar_stock_hospitales
 def acceso_clinica(pantalla, volver_login):
     pantalla.title("Banco de sangre - Acceso Hospital/Clinica") #titulo que lleva arriba de todo
     ctk.set_default_color_theme("blue") # color de los botones
-    # pantalla.state("zoomed") #atributos de la pantalla para que ocupe la pantalla completa
-    pantalla.attributes('-zoomed', True) #atributo de la pantalla en linux / commentar para windows
+    pantalla.state("zoomed") #atributos de la pantalla para que ocupe la pantalla completa
+    #pantalla.attributes('-zoomed', True) #atributo de la pantalla en linux / commentar para windows
 
     frame_acceso = ctk.CTkFrame(pantalla)
     frame_acceso.place(relx=0,rely=0,relheight=1, relwidth=1)

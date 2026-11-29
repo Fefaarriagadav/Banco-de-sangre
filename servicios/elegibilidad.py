@@ -223,6 +223,30 @@ def guardar_resultado(donante_id, resultado, empleado_id, inicio=None, fin=None,
             "FECHA_FIN, EMPLEADO_ID, FECHA_CAMBIO) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (donante_id, anterior["ELEGIBLE"], resultado, inicio_sql, fin_sql, empleado_id,
              datetime.now().isoformat(timespec="seconds")))
+
+def guardar_resultado_donante(donante_id, resultado, inicio=None, fin=None, ruta=RUTA_BD, hoy=None):
+    # Actualiza la elegibilidad del donante y registra el cambio en el historial.
+    with conectar(ruta) as conexion:
+        donante_id = validar_id(donante_id)
+        if resultado not in RESULTADOS:
+            raise ValueError("Seleccione un estado de habilitación.")
+        anterior = conexion.execute("SELECT ELEGIBLE FROM DONANTES WHERE ID = ?", (donante_id,)).fetchone()
+        if anterior is None:
+            raise ValueError("No existe un donante con ese ID.")
+    
+        if resultado == TEMPORAL:
+            inicio_sql, fin_sql = validar_periodo(inicio, fin, hoy)
+        else:
+            inicio_sql = fin_sql = None  # al habilitar o inhabilitar permanente no queda período
+    
+        conexion.execute(
+            "UPDATE DONANTES SET ELEGIBLE = ?, INHABILITACION_INICIO = ?, INHABILITACION_FIN = ? WHERE ID = ?",
+            (resultado, inicio_sql, fin_sql, donante_id))
+        conexion.execute(
+            "INSERT INTO HISTORIAL_HABILITACION (DONANTE_ID, ESTADO_ANTERIOR, ESTADO_NUEVO, FECHA_INICIO, "
+            "FECHA_FIN, EMPLEADO_ID, FECHA_CAMBIO) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (donante_id, anterior["ELEGIBLE"], resultado, inicio_sql, fin_sql, 100001,
+             datetime.now().isoformat(timespec="seconds")))      
         
 def cambio_codigo_donante(donante_id, codigo, empleado_id, ruta=RUTA_BD):
     # Actualiza la elegibilidad del donante y registra el cambio en el historial.
