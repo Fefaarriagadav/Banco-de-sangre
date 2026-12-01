@@ -12,336 +12,616 @@ from servicios.vencimientos import (
 
 
 def mostrar_stocks(pantalla):
-    # Evita acumular pantallas Stocks y sus temporizadores.
+
+    # Evitar acumular pantallas y temporizadores anteriores.
     anterior = getattr(pantalla, "_pantalla_stocks", None)
+
     if anterior is not None and anterior.winfo_exists():
         anterior.destroy()
 
-    frame = ctk.CTkFrame(pantalla)
-    frame.place(relx=0, rely=0, relwidth=1, relheight=1)
+    # --------------------------------------------------
+    # CONTENEDOR PRINCIPAL
+    # --------------------------------------------------
+
+    frame = ctk.CTkFrame(
+        pantalla,
+        fg_color="#F1F5F9",
+        corner_radius=0
+    )
+
+    frame.place(
+        relx=0,
+        rely=0,
+        relwidth=1,
+        relheight=1
+    )
+
     pantalla._pantalla_stocks = frame
 
-    ctk.CTkLabel(
-        frame,
-        text="Stocks disponibles",
-        font=("Arial", 26, "bold"),
-    ).pack(pady=(15, 5))
-
-    resumen = ctk.CTkLabel(frame, text="")
-    resumen.pack(pady=5)
+    # --------------------------------------------------
+    # ESTILO DE LAS TABLAS
+    # --------------------------------------------------
 
     estilo = ttk.Style(frame)
     estilo.theme_use("clam")
 
     estilo.configure(
         "Stocks.Treeview",
-        background="#282D35",
-        fieldbackground="#282D35",
-        foreground="#E5E7EB",
-        rowheight=32,
-        font=("Arial", 11),
+        background="#FFFFFF",
+        fieldbackground="#FFFFFF",
+        foreground="#1E293B",
+        rowheight=36,
+        font=("Arial", 12),
         borderwidth=0,
         relief="flat",
     )
 
     estilo.configure(
         "Stocks.Treeview.Heading",
-        background="#E2E8F0",
-        foreground="#172033",
-        font=("Arial", 11, "bold"),
-        padding=(8, 10),
+        background="#193653",
+        foreground="#FFFFFF",
+        font=("Arial", 12, "bold"),
+        padding=(8, 12),
+        relief="flat",
     )
 
     estilo.map(
         "Stocks.Treeview",
-        background=[("selected", "#24577A")],
-        foreground=[("selected", "#FFFFFF")],
+        background=[
+            ("selected", "#2563EB")
+        ],
+        foreground=[
+            ("selected", "#FFFFFF")
+        ],
     )
 
+    estilo.map(
+        "Stocks.Treeview.Heading",
+        background=[
+            ("active", "#244D70")
+        ],
+        foreground=[
+            ("active", "#FFFFFF")
+        ],
+    )
+
+    # --------------------------------------------------
+    # TÍTULO Y RESUMEN
+    # --------------------------------------------------
+
+    encabezado = ctk.CTkFrame(
+        frame,
+        fg_color="transparent"
+    )
+
+    encabezado.pack(
+        fill="x",
+        padx=25,
+        pady=(18, 8)
+    )
+
+    ctk.CTkLabel(
+        encabezado,
+        text="Stocks disponibles",
+        font=("Arial", 28, "bold"),
+        text_color="#193653"
+    ).pack(pady=(0, 5))
+
+    resumen = ctk.CTkLabel(
+        encabezado,
+        text="Consultando inventario...",
+        font=("Arial", 14),
+        text_color="#475569"
+    )
+
+    resumen.pack()
+
+    # --------------------------------------------------
+    # CONTENIDO: DOS PANELES
+    # --------------------------------------------------
+
+    contenido = ctk.CTkFrame(
+        frame,
+        fg_color="transparent"
+    )
+
+    contenido.pack(
+        fill="both",
+        expand=True,
+        padx=20,
+        pady=10
+    )
+
+    contenido.grid_columnconfigure(
+        0,
+        weight=3,
+        uniform="stock"
+    )
+
+    contenido.grid_columnconfigure(
+        1,
+        weight=2,
+        uniform="stock"
+    )
+
+    contenido.grid_rowconfigure(
+        0,
+        weight=1
+    )
+
+    # --------------------------------------------------
+    # PANEL IZQUIERDO
+    # --------------------------------------------------
+
+    izquierda = ctk.CTkFrame(
+        contenido,
+        fg_color="#FFFFFF",
+        corner_radius=14,
+        border_width=1,
+        border_color="#DCE4EE"
+    )
+
+    izquierda.grid(
+        row=0,
+        column=0,
+        sticky="nsew",
+        padx=(0, 8),
+        pady=2
+    )
+
+    # --------------------------------------------------
+    # PANEL DERECHO
+    # --------------------------------------------------
+
+    derecha = ctk.CTkFrame(
+        contenido,
+        fg_color="#FFFFFF",
+        corner_radius=14,
+        border_width=1,
+        border_color="#DCE4EE"
+    )
+
+    derecha.grid(
+        row=0,
+        column=1,
+        sticky="nsew",
+        padx=(8, 0),
+        pady=2
+    )
+
+    # --------------------------------------------------
+    # FUNCIÓN PARA CREAR TABLAS
+    # --------------------------------------------------
 
     def crear_tabla(contenedor, columnas, alto):
-        caja = ctk.CTkFrame(contenedor)
-        caja.pack(fill="both", expand=True, padx=20, pady=5)
+
+        caja = ctk.CTkFrame(
+            contenedor,
+            fg_color="#FFFFFF",
+            corner_radius=8
+        )
+
+        caja.pack(
+            fill="both",
+            expand=True,
+            padx=15,
+            pady=8
+        )
+
         caja.grid_columnconfigure(0, weight=1)
         caja.grid_rowconfigure(0, weight=1)
 
         tabla = ttk.Treeview(
             caja,
-            columns=[clave for clave, titulo in columnas],
+            columns=[
+                clave for clave, titulo, ancho in columnas
+            ],
             show="headings",
             height=alto,
             style="Stocks.Treeview",
+            selectmode="browse"
         )
 
-        for clave, titulo in columnas:
-            tabla.heading(clave, text=titulo)
+        for clave, titulo, ancho in columnas:
+
+            tabla.heading(
+                clave,
+                text=titulo
+            )
+
             tabla.column(
                 clave,
-                width=150,
-                minwidth=100,
+                width=ancho,
+                minwidth=75,
                 anchor="center",
+                stretch=True
             )
+
+        # Colores alternados para facilitar la lectura.
+        tabla.tag_configure(
+            "fila_par",
+            background="#FFFFFF",
+            foreground="#1E293B"
+        )
+
+        tabla.tag_configure(
+            "fila_impar",
+            background="#EFF4F9",
+            foreground="#1E293B"
+        )
 
         vertical = ttk.Scrollbar(
             caja,
             orient="vertical",
-            command=tabla.yview,
+            command=tabla.yview
         )
+
         horizontal = ttk.Scrollbar(
             caja,
             orient="horizontal",
-            command=tabla.xview,
+            command=tabla.xview
         )
 
         tabla.configure(
             yscrollcommand=vertical.set,
-            xscrollcommand=horizontal.set,
+            xscrollcommand=horizontal.set
         )
 
-        tabla.grid(row=0, column=0, sticky="nsew")
-        vertical.grid(row=0, column=1, sticky="ns")
-        horizontal.grid(row=1, column=0, sticky="ew")
+        tabla.grid(
+            row=0,
+            column=0,
+            sticky="nsew"
+        )
+
+        vertical.grid(
+            row=0,
+            column=1,
+            sticky="ns"
+        )
+
+        horizontal.grid(
+            row=1,
+            column=0,
+            sticky="ew"
+        )
 
         return tabla
 
-    contenido = ctk.CTkFrame(
-        frame, fg_color="transparent"
-    )
-    contenido.pack(
-        fill="both", expand=True, padx=10, pady=5
-    )
-    contenido.grid_columnconfigure(
-        0, weight=3, uniform="stock"
-    )
-    contenido.grid_columnconfigure(
-        1, weight=2, uniform="stock"
-    )
-    contenido.grid_rowconfigure(0, weight=1)
-
-    izquierda = ctk.CTkFrame(
-        contenido,
-        fg_color="#242424",
-        corner_radius=12,
-        border_width=1,
-        border_color="#3A3A3A",
-    )
-    izquierda.grid(
-        row=0, column=0, sticky="nsew", padx=(0, 8)
-    )
-
-    derecha = ctk.CTkFrame(
-        contenido,
-        fg_color="#242424",
-        corner_radius=12,
-        border_width=1,
-        border_color="#5A4930",
-    )
-    derecha.grid(
-        row=0, column=1, sticky="nsew", padx=(8, 0)
-    )
+    # --------------------------------------------------
+    # PANEL IZQUIERDO: TOTALES
+    # --------------------------------------------------
 
     ctk.CTkLabel(
         izquierda,
         text="Totales por tipo de sangre",
-        font=("Arial", 17, "bold"),
-    ).pack(pady=(10, 0))
+        font=("Arial", 19, "bold"),
+        text_color="#193653"
+    ).pack(pady=(15, 2))
 
     ctk.CTkLabel(
         izquierda,
         text="Unidades liberadas y disponibles para despacho",
-        text_color="#AAB4C3",
-    ).pack(pady=5)
+        font=("Arial", 13),
+        text_color="#64748B"
+    ).pack(pady=(0, 5))
 
     tabla_totales = crear_tabla(
         izquierda,
         [
-            ("grupo", "Grupo sanguíneo"),
-            ("rh", "Factor Rh"),
-            ("unidades", "Unidades disponibles"),
-            ("litros", "Litros disponibles"),
-            ("vencimiento", "Próximo vencimiento"),
+            ("grupo", "Grupo sanguíneo", 140),
+            ("rh", "Factor Rh", 90),
+            ("unidades", "Unidades disponibles", 170),
+            ("litros", "Litros disponibles", 150),
+            ("vencimiento", "Próximo vencimiento", 175),
         ],
-        alto=8,
+        alto=8
     )
+
+    # --------------------------------------------------
+    # PANEL IZQUIERDO: DETALLE DE UNIDADES
+    # --------------------------------------------------
 
     ctk.CTkLabel(
         izquierda,
         text="Detalle de unidades disponibles",
-        font=("Arial", 17, "bold"),
-    ).pack(pady=(10, 0))
+        font=("Arial", 19, "bold"),
+        text_color="#193653"
+    ).pack(pady=(15, 2))
+
+    ctk.CTkLabel(
+        izquierda,
+        text="Información individual de cada bolsa liberada",
+        font=("Arial", 13),
+        text_color="#64748B"
+    ).pack(pady=(0, 5))
 
     tabla_unidades = crear_tabla(
         izquierda,
         [
-            ("id", "ID unidad"),
-            ("grupo", "Grupo sanguíneo"),
-            ("rh", "Factor Rh"),
-            ("litros", "Litros"),
-            ("extraccion", "Fecha de extracción"),
-            ("vencimiento", "Fecha de vencimiento"),
+            ("id", "ID unidad", 100),
+            ("grupo", "Grupo sanguíneo", 150),
+            ("rh", "Factor Rh", 90),
+            ("litros", "Litros", 100),
+            ("extraccion", "Fecha de extracción", 170),
+            ("vencimiento", "Fecha de vencimiento", 175),
         ],
-        alto=6,
+        alto=6
     )
+
+    # --------------------------------------------------
+    # PANEL DERECHO: STOCK EN REVISIÓN
+    # --------------------------------------------------
 
     ctk.CTkLabel(
         derecha,
         text="Stock en revisión",
-        font=("Arial", 17, "bold"),
-    ).pack(pady=(10, 0))
+        font=("Arial", 19, "bold"),
+        text_color="#193653"
+    ).pack(pady=(15, 2))
 
     ctk.CTkLabel(
         derecha,
-        text=(
-            "Unidades pendientes"
-            " · No disponibles para despacho"
-        ),
-        wraplength=350,
-    ).pack(pady=5)
+        text="Unidades pendientes · No disponibles para despacho",
+        font=("Arial", 13),
+        text_color="#64748B",
+        wraplength=450
+    ).pack(pady=(0, 5))
 
     tabla_revision = crear_tabla(
         derecha,
         [
-            ("id", "ID unidad"),
-            ("sangre", "Sangre / Rh"),
-            ("estado", "Situación"),
-            ("vencimiento", "Vencimiento"),
+            ("id", "ID unidad", 105),
+            ("sangre", "Sangre / Rh", 120),
+            ("estado", "Situación", 190),
+            ("vencimiento", "Vencimiento", 145),
         ],
-        alto=14,
+        alto=14
     )
 
-    pie = ctk.CTkLabel(frame, text="")
-    pie.pack(pady=5)
+    # --------------------------------------------------
+    # PIE DE PANTALLA
+    # --------------------------------------------------
+
+    pie = ctk.CTkLabel(
+        frame,
+        text="",
+        font=("Arial", 12),
+        text_color="#64748B"
+    )
+
+    pie.pack(pady=(0, 5))
+
+    # --------------------------------------------------
+    # FUNCIONES AUXILIARES
+    # --------------------------------------------------
 
     def formatear_fecha(valor):
+
         if not valor:
             return "—"
-        return datetime.strptime(
-            valor, "%Y-%m-%d"
-        ).strftime("%d-%m-%Y")
+
+        try:
+            fecha = datetime.strptime(
+                str(valor)[:10],
+                "%Y-%m-%d"
+            )
+
+            return fecha.strftime("%d-%m-%Y")
+
+        except ValueError:
+            return str(valor)
 
     def limpiar_tablas():
+
         for tabla in (
             tabla_totales,
             tabla_unidades,
-            tabla_revision,
+            tabla_revision
         ):
+
             for item in tabla.get_children():
                 tabla.delete(item)
 
+    def insertar_fila(tabla, valores, indice):
+
+        etiqueta = (
+            "fila_par"
+            if indice % 2 == 0
+            else "fila_impar"
+        )
+
+        tabla.insert(
+            "",
+            "end",
+            values=valores,
+            tags=(etiqueta,)
+        )
+
+    # --------------------------------------------------
+    # ACTUALIZAR INVENTARIO
+    # --------------------------------------------------
+
     def refrescar():
+
         try:
             datos = consultar_stock_detallado()
-        except (sqlite3.Error, ValueError, RuntimeError):
+
+        except (
+            sqlite3.Error,
+            ValueError,
+            RuntimeError,
+            KeyError,
+            TypeError
+        ):
+
             limpiar_tablas()
+
             resumen.configure(
-                text="Stock no disponible",
-                text_color="#DC2626",
+                text="No fue posible consultar el inventario.",
+                text_color="#DC2626"
             )
+
             pie.configure(
-                text="Error al consultar. Se reintentará automáticamente."
+                text="Se volverá a intentar automáticamente."
             )
+
             return
 
         limpiar_tablas()
 
-        for total in datos["totales"]:
-            tabla_totales.insert(
-                "",
-                "end",
-                values=(
+        # Totales por grupo y factor Rh.
+        for indice, total in enumerate(datos["totales"]):
+
+            insertar_fila(
+                tabla_totales,
+                (
                     total["grupo"],
                     total["rh"],
                     total["unidades"],
-                    f"{total['litros']:.2f}",
+                    f'{total["litros"]:.2f}',
                     formatear_fecha(
                         total["proximo_vencimiento"]
                     ),
                 ),
+                indice
             )
 
-        for unidad in datos["unidades"]:
-            tabla_unidades.insert(
-                "",
-                "end",
-                values=(
+        # Detalle de unidades disponibles.
+        for indice, unidad in enumerate(datos["unidades"]):
+
+            insertar_fila(
+                tabla_unidades,
+                (
                     unidad["ID"],
                     unidad["GRUPO"],
                     unidad["RH"],
-                    f"{(unidad['CANTIDAD'] or 0) / 1000.0:.2f}",
-                    formatear_fecha(unidad["EXTRACCION"]),
-                    formatear_fecha(unidad["VENCIMIENTO"]),
+                    f'{(unidad["CANTIDAD"] or 0) / 1000:.2f}',
+                    formatear_fecha(
+                        unidad["EXTRACCION"]
+                    ),
+                    formatear_fecha(
+                        unidad["VENCIMIENTO"]
+                    ),
                 ),
+                indice
             )
 
-        for unidad in datos.get("revision", []):
+        # Unidades en revisión.
+        for indice, unidad in enumerate(
+            datos.get("revision", [])
+        ):
+
             situacion = (
                 unidad["ESTADO_LABORATORIO"]
                 if unidad["ESTADO"] == "Disponible"
                 else unidad["ESTADO"]
             )
 
-            tabla_revision.insert(
-                "",
-                "end",
-                values=(
+            insertar_fila(
+                tabla_revision,
+                (
                     unidad["ID"],
-                    f"{unidad['GRUPO']}{unidad['RH']}",
+                    f'{unidad["GRUPO"]}{unidad["RH"]}',
                     situacion,
                     formatear_fecha(
                         unidad["VENCIMIENTO"]
                     ),
                 ),
+                indice
             )
 
+        # Resumen general.
         cantidad = len(datos["unidades"])
+
         litros = sum(
-            total["litros"] for total in datos["totales"]
+            total["litros"]
+            for total in datos["totales"]
+        )
+
+        en_revision = len(
+            datos.get("revision", [])
         )
 
         resumen.configure(
             text=(
                 f"Total disponible: {cantidad} unidades"
-                f" · {litros:.2f} litros"
-                f" | En revisión: "
-                f"{len(datos.get('revision', []))} unidades"
+                f"  |  {litros:.2f} litros"
+                f"  |  En revisión: {en_revision} unidades"
             ),
-            text_color=("#111827", "#F9FAFB"),
+            text_color="#334155"
         )
 
+        # Hora de actualización.
         hora = datetime.now(
             ZoneInfo(ZONA_HORARIA)
-        ).strftime("%d-%m-%Y %H:%M:%S %Z")
+        ).strftime("%d-%m-%Y %H:%M:%S")
 
-        pie.configure(text=f"Última actualización: {hora}")
+        pie.configure(
+            text=f"Última actualización: {hora}"
+        )
+
+    # --------------------------------------------------
+    # BOTÓN DE ACTUALIZACIÓN
+    # --------------------------------------------------
 
     ctk.CTkButton(
         frame,
-        text="Actualizar ahora",
+        text="Actualizar inventario",
         command=refrescar,
-    ).pack(pady=(0, 10))
+        fg_color="#C62828",
+        hover_color="#A61F1F",
+        text_color="#FFFFFF",
+        font=("Arial", 14, "bold"),
+        height=40,
+        width=220,
+        corner_radius=8
+    ).pack(pady=(0, 12))
+
+    # --------------------------------------------------
+    # ACTUALIZACIÓN AUTOMÁTICA
+    # --------------------------------------------------
 
     tarea = None
     ultimo_minuto = None
 
     def ciclo():
+
         nonlocal tarea, ultimo_minuto
+
+        if not frame.winfo_exists():
+            return
 
         minuto = datetime.now(
             ZoneInfo(ZONA_HORARIA)
         ).strftime("%Y-%m-%d %H:%M %z")
 
         if minuto != ultimo_minuto:
+
             refrescar()
             ultimo_minuto = minuto
 
-        tarea = frame.after(1_000, ciclo)
+        tarea = frame.after(
+            60_000,
+            ciclo
+        )
 
     def cancelar(event):
+
         nonlocal tarea
 
         if event.widget == frame and tarea is not None:
-            frame.after_cancel(tarea)
+
+            try:
+                frame.after_cancel(tarea)
+            except Exception:
+                pass
+
             tarea = None
 
-    frame.bind("<Destroy>", cancelar, add="+")
+    frame.bind(
+        "<Destroy>",
+        cancelar,
+        add="+"
+    )
+
     ciclo()
