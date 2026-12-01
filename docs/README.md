@@ -1,6 +1,6 @@
 # Banco de Sangre
 
-Aplicación de escritorio desarrollada en *Python, CustomTkinter y SQLite* para gestionar donantes, registrar resultados de elegibilidad médica, buscar donantes aptos para convocatorias de donación de sangre y controlar el stock y los vencimientos de las unidades donadas.
+Aplicación de escritorio desarrollada en *Python, CustomTkinter y SQLite* para gestionar donantes, registrar resultados de elegibilidad médica, buscar donantes aptos para convocatorias de donación de sangre, controlar el stock y los vencimientos, gestionar solicitudes de despacho y registrar resultados de laboratorio.
 
 ## Tabla de contenidos
 
@@ -16,7 +16,10 @@ Aplicación de escritorio desarrollada en *Python, CustomTkinter y SQLite* para 
    - [H6: Vencimientos, alertas y stock](#h6-vencimientos-alertas-y-stock)
    - [Alertas de sobreabastecimiento y redistribución](#alertas-de-sobreabastecimiento-y-redistribución)
    - [HU10: Despacho programado](#hu10-despacho-programado)
+   - [Solicitudes de emergencia y redirección](#solicitudes-de-emergencia-y-redirección)
    - [HU12: Hoja de ruta logística](#hu12-hoja-de-ruta-logística)
+   - [Inhabilitación voluntaria](#inhabilitación-voluntaria)
+   - [HU14: Control de muestras y resultados de laboratorio](#hu14-control-de-muestras-y-resultados-de-laboratorio)
 5. [Configuración del correo electrónico](#configuración-del-correo-electrónico)
 6. [Integración con H7](#integración-con-h7)
 7. [Seguridad y consideraciones](#seguridad-y-consideraciones)
@@ -26,21 +29,26 @@ Aplicación de escritorio desarrollada en *Python, CustomTkinter y SQLite* para 
 
 ## Requisitos
 
-- Python 3.10 o superior.
+- Python 3.10 o superior con Tkinter y un entorno gráfico.
 - Las dependencias indicadas en requirements.txt.
-- Una base de datos SQLite ubicada en la raíz del proyecto.
 - Para utilizar el envío de correos, una cuenta Gmail configurada con verificación en dos pasos y contraseña de aplicación.
 
 ## Instalación e inicio
 
-Desde la raíz del proyecto:
+Desde la raíz del proyecto, ejecuta en PowerShell:
 
-powershell
+```powershell
 python -m pip install -r requirements.txt
+python scripts/crear_base_demo.py
+$env:BANCO_SANGRE_BD = Join-Path $PWD "BancoDeSangre_demo.db"
 python pantalla.py
+```
 
+Si la base de demo ya existe, puedes omitir su creación. Ingresa con el ID `1` como **Entrevistador**. Para probar el acceso de centros, elige **Hospital/Clínica** y selecciona **Hospital de demostración**. Para probar como **Enfermero**, usa la [demo de laboratorio](#demo-opcional).
 
-En macOS puede ser necesario utilizar python3 en lugar de python.
+En macOS, ejecuta los dos primeros comandos con `python3` y abre la demo con `BANCO_SANGRE_BD="$PWD/BancoDeSangre_demo.db" python3 pantalla.py`.
+
+La aplicación utiliza `BancoDeSangre.db` en la raíz cuando `BANCO_SANGRE_BD` está sin definir. Si el archivo falta, la aplicación crea el esquema. El ingreso de personal requiere un empleado registrado. Para volver a la base habitual en PowerShell, ejecuta `Remove-Item Env:BANCO_SANGRE_BD -ErrorAction SilentlyContinue` antes de abrir la aplicación.
 
 > *Antes de actualizar una instalación existente:* respaldar BancoDeSangre.db. La inicialización agrega los elementos de H6 a la base existente sin borrar las donaciones, pero un respaldo previo evita sorpresas.
 
@@ -64,9 +72,11 @@ En macOS puede ser necesario utilizar python3 en lugar de python.
 
 Permite registrar donantes mediante un formulario en CustomTkinter, validando sus datos y almacenándolos en SQLite con un identificador único.
 
+Si el peso ingresado es inferior a 50 kg, el formulario guarda al donante como **Donante NO apto temporalmente**. El umbral está definido directamente en [el formulario de registro](../pantallas/agregar_donante.py).
+
 ### HU02: Registro del resultado médico
 
-Permite al entrevistador buscar un donante mediante su identificador y registrar su elegibilidad.
+En **Actualizar habilitación**, el Entrevistador busca al donante por ID y registra su elegibilidad.
 
 Los estados disponibles son:
 
@@ -75,8 +85,6 @@ Los estados disponibles son:
 - Donante NO apto PERMANENTEMENTE.
 
 La elegibilidad se actualiza directamente en la columna ELEGIBLE de la tabla DONANTES.
-
-*Regla automática por peso:* si el peso del donante es *inferior a 50 kg, el sistema lo califica automáticamente como *Donante NO apto temporalmente, sin depender de la selección manual del entrevistador. [COMPLETAR: indicar en qué archivo se aplica la regla y si el valor de 50 kg es una constante configurable].
 
 ### HU03: Búsqueda de donantes aptos y envío de correos
 
@@ -110,7 +118,7 @@ Los envíos se realizan individualmente, evitando compartir las direcciones de c
 
 ### H4: Habilitación temporal de donantes
 
-Extiende el resultado médico de HU02. Solo el rol *Entrevistador* puede cambiar el estado de un donante; cualquier otro rol o empleado inexistente es rechazado con error de permisos y el estado no cambia.
+Extiende el resultado médico de HU02. En **Actualizar habilitación**, solo el rol *Entrevistador* puede cambiar el estado de un donante. Si se intenta guardar con otro rol o con un empleado inexistente, el servicio rechaza el cambio.
 
 - *NO apto temporalmente* exige un período con fecha de inicio y fecha de fin (DD-MM-AAAA). Se rechaza si falta alguna, si la fecha no existe (por ejemplo, 31-02), si el fin es anterior al inicio, si el inicio es futuro o si el fin ya pasó. Inicio y fin iguales son válidos. Ante cualquier rechazo se conserva el estado anterior y no se escribe historial.
 - *Apto* y *NO apto PERMANENTEMENTE* no dejan período guardado.
@@ -127,8 +135,8 @@ Permite al *Enfermero* registrar la extracción de una unidad de sangre. Solo es
 
 *Validaciones:*
 
-- El donante debe existir (ID entero positivo) y estar en estado Donante apto. Un donante NO apto, temporal o permanente, no puede donar.
-- *Cantidad máxima por extracción: 450 cc.* Se acepta cualquier valor mayor que 0 hasta 450 (incluidos decimales como 0,1). Se rechazan vacío, texto, 0, negativos, valores superiores a 450 y valores no finitos.
+- El donante debe existir (ID entero positivo) y estar habilitado en la fecha de extracción. Se admiten las restricciones temporales cuyo período ya terminó.
+- **Cantidad por extracción.** El servicio acepta valores finitos de 0,1 a 450 cc, ambos inclusive.
 - Si algo falla, no se escribe nada: la donación, el cambio de elegibilidad y el historial se guardan juntos o no se guarda ninguno.
 
 *Ubicación de la donación:* cada unidad se asigna a un refrigerador según su grupo sanguíneo, sin importar el Rh, y se guarda en la columna UBICACION.
@@ -191,9 +199,9 @@ No se ejecutan procesos con la aplicación cerrada. Al volver a abrirla se actua
 
 También puede ejecutarse sin interfaz desde la raíz del proyecto:
 
-powershell
+```powershell
 python -m servicios.vencimientos
-
+```
 
 En Windows se incluye scripts/actualizar_vencimientos.bat. Este archivo *no* registra la tarea automáticamente ni instala una tarea programada: cada instalación debe configurarla y verificar su ejecución.
 
@@ -261,6 +269,12 @@ y crea las tablas faltantes. La base ficticia generada con
 `python scripts/crear_base_demo.py` incluye el **Hospital de demostración** para probar
 el flujo usando `BANCO_SANGRE_BD` con la ruta de esa base.
 
+### Solicitudes de emergencia y redirección
+
+Desde el inventario de **Hospital/Clínica**, pulsa **Solicitar emergencia** e ingresa el grupo sanguíneo, el factor Rh, el volumen en mL y el motivo. Si la reserva de bolsas completas propone un volumen distinto, la aplicación pide confirmar la cantidad. El centro puede seguir el estado en **Mis solicitudes**.
+
+El Enfermero abre **Solicitudes de despacho** para revisar, aprobar o rechazar solicitudes pendientes. Si el stock propio es insuficiente para una emergencia, puede usar **Derivar a centro externo** y elegir un destino disponible. La vista **Redirigidas** permite consultar estas solicitudes.
+
 ### HU12: Hoja de ruta logística
 
 1. Ingresa como **Enfermero**. Abre **Solicitudes de despacho** y selecciona **Aprobadas**.
@@ -288,113 +302,11 @@ La aplicación inicia sesión en SMTP con `CORREO_REMITENTE` y su `CONTRASENA_AP
 python -m unittest discover -s "tests/Sprint 2" -p "test_rutas_logisticas.py" -v
 ```
 
-## Configuración del correo electrónico
+### Inhabilitación voluntaria
 
-La aplicación utiliza Gmail mediante el servidor SMTP y la biblioteca smtplib, incluida en Python.
+En la pantalla de inicio, el donante puede elegir **Inhabilitación voluntaria** e ingresar con su ID y código. Si elige una restricción temporal, debe indicar el inicio y el fin del período.
 
-### 1. Preparar la cuenta Gmail
-
-Es necesario disponer de una cuenta Gmail con:
-
-- Verificación en dos pasos activada.
-- Una contraseña de aplicación generada para el sistema, cuando esta opción esté disponible.
-
-### 2. Crear el archivo .env
-
-En la raíz del proyecto, crear un archivo llamado .env con la siguiente estructura:
-
-dotenv
-CORREO_REMITENTE=ejemplo@gmail.com
-CONTRASENA_APP=contraseña_de_aplicacion
-
-
-Reemplazar los valores de ejemplo por las credenciales correspondientes.
-
-*Importante:* el archivo .env no debe subirse a GitHub. Debe estar incluido en .gitignore.
-
-## Integración con H7
-
-H7 debe obtener el stock vigente mediante el servicio de H6:
-
-python
-from servicios.vencimientos import consultar_stock_detallado
-
-datos = consultar_stock_detallado()
-
-for total in datos["totales"]:
-    grupo = total["grupo"]
-    rh = total["rh"]
-    unidades = total["unidades"]
-    litros = total["litros"]
-    proximo_vencimiento = total["proximo_vencimiento"]
-
-
-## Seguridad y consideraciones
-
-- Las credenciales del correo se almacenan localmente en .env.
-- No deben incluirse contraseñas ni información confidencial en el repositorio.
-- Los correos electrónicos de los donantes permanecen ocultos en la tabla de HU03.
-- El sistema requiere confirmación antes de iniciar el envío.
-- Las invitaciones reales solo deben enviarse a donantes que hayan autorizado recibir comunicaciones.
-- Antes de utilizar el envío con donantes reales, se deben completar las validaciones de consentimiento, vigencia de elegibilidad, prevención de duplicados y registro de envíos.
-- El envío mediante SMTP todavía requiere mejoras de rendimiento para convocatorias masivas.
-
-## Pruebas
-
-Ejecutar toda la suite:
-
-powershell
-python -m unittest discover -s tests -v
-
-
-Ejecutar solo las pruebas de vencimientos (H6):
-
-powershell
-python -m unittest discover -s tests -p "test_vencimientos.py" -v
-
-
-Las pruebas utilizan datos ficticios y bases temporales, sin modificar la base real. Las de H6 cubren persistencia, validaciones, cambios de mes y año, corte horario chileno, migración y actualización automática.
-
-Archivos de prueba incluidos en tests/:
-
-| Archivo | Qué verifica |
-|---------|--------------|
-| test_registro_donantes.py | Registro de donantes (HU01): persistencia, ID automático, y rechazo de nombre/apellido vacíos, fechas inválidas, peso no numérico o no positivo, email inválido, listas sin seleccionar, y rol no autorizado. |
-| test_elegibilidad.py | Búsqueda de donantes, registro y actualización de resultados (HU02), permisos e historial. |
-| test_habilitacion.py | H4: períodos de inhabilitación, rechazos que conservan el estado, candidatos vigentes, vencimiento de la restricción, historial y migración sobre una copia de BancoDeSangre.db. |
-| test_pedir_donaciones.py | HU03: filtros, búsqueda, revalidación, confirmación y envío de correos (SMTP simulado, sin envíos reales). |
-| test_registro_donaciones.py | H5: registro de donaciones, límite de 450 cc, ubicación por grupo, inhabilitación por sexo, fechas de fin de mes, permisos y reversión ante errores. |
-| test_vencimientos.py | H6-T1: persistencia, validaciones, cambios de mes y año, corte horario chileno, migración y actualización automática. |
-| test_stock_vencimientos.py | H6-T2: pantallas de Stocks y panel "Próximos a expirar", actualización y temporizadores. |
-| test_integracion_h5_h6.py | Flujo completo H5 + H6: del formulario de donación al stock, vencimiento y estado Vencida. |
-| test_alertas_redistribucion.py | Alertas de sobreabastecimiento, sugerencias de redistribución y su pantalla. |
-
-Para ejecutar solo uno de estos archivos:
-
-powershell
-python -m unittest discover -s tests -p "test_registro_donaciones.py" -v
-
-
-La prueba de migración de test_habilitacion.py trabaja sobre una *copia* de BancoDeSangre.db, por lo que ese archivo debe existir en la raíz del proyecto.
-
-El envío de correos debe probarse inicialmente con direcciones controladas por el equipo.
-
-## Dependencias
-
-Las dependencias externas del proyecto se encuentran en requirements.txt:
-
-- customtkinter>=5.2,<6: interfaz gráfica.
-- python-dotenv>=1.0,<2: lectura de variables de entorno.
-- tzdata>=2025.2: disponibilidad de la zona horaria America/Santiago en Windows.
-
-Otras bibliotecas utilizadas, como sqlite3, smtplib, email, os y pathlib, forman parte de la biblioteca estándar de Python.
-
-## Decisiones pendientes
-
-- *Vida útil de las unidades (VIDA_UTIL_DIAS):* actualmente es de 20 días, regla provisional heredada del proyecto. Podría ser de hasta 35 días; el equipo debe acordar y validar el valor definitivo.
-- *Reglas de donación:* confirmar con el equipo (y con la normativa aplicable) la espera por sexo (3 meses hombres, 4 meses mujeres), la cantidad máxima de 450 cc y el umbral de peso de 50 kg.
-
-### HU14 — Control de muestras y resultados de laboratorio
+### HU14: Control de muestras y resultados de laboratorio
 
 El rol Enfermero accede desde «Muestras de laboratorio». Los permisos
 también se validan en los servicios.
@@ -456,8 +368,8 @@ por sí solo un diagnóstico confirmado.
 
 #### Configuración y ejecución
 
-Con la aplicación cerrada y BancoDeSangre.db respaldada,
-ejecutar desde la raíz del proyecto:
+Con la aplicación cerrada y `BancoDeSangre.db` respaldada,
+ejecuta el siguiente comando desde la raíz. El script actúa sobre ese archivo.
 
 ```powershell
 python scripts/configurar_catalogo_hu14.py
@@ -486,23 +398,115 @@ $env:BANCO_SANGRE_BD = Join-Path $PWD "BancoDeSangre_HU14_demo.db"
 python pantalla.py
 ```
 
-El generador imprime los accesos y escenarios disponibles.
+El generador imprime los accesos y escenarios disponibles. Ingresa con ID `1` como **Enfermero** o con ID `2` como **Entrevistador**.
 No sobrescribe una demo existente. Sus resultados son ficticios
 y no tienen validez clínica.
 
-#### Pruebas
+## Configuración del correo electrónico
 
-- Sprint 1: 110 pruebas.
-- Sprint 2: 121 pruebas.
-- test_resultados_analisis.py: 30 pruebas, incluidas en el Sprint 2.
+La aplicación utiliza Gmail mediante el servidor SMTP y la biblioteca smtplib, incluida en Python.
 
-La cobertura incluye permisos, informes completos y parciales,
-correcciones, versiones, inhabilitación y conservación de restricciones.
-También comprueba que un fallo revierta el informe, la modificación
-del donante y sus historiales dentro de la misma transacción.
+### 1. Preparar la cuenta Gmail
+
+Es necesario disponer de una cuenta Gmail con:
+
+- Verificación en dos pasos activada.
+- Una contraseña de aplicación generada para el sistema, cuando esta opción esté disponible.
+
+### 2. Crear el archivo .env
+
+En la raíz del proyecto, crear un archivo llamado .env con la siguiente estructura:
+
+```dotenv
+CORREO_REMITENTE=ejemplo@gmail.com
+CONTRASENA_APP=contraseña_de_aplicacion
+```
+
+Reemplazar los valores de ejemplo por las credenciales correspondientes.
+
+*Importante:* el archivo .env no debe subirse a GitHub. Debe estar incluido en .gitignore.
+
+## Integración con H7
+
+H7 debe obtener el stock vigente mediante el servicio de H6:
+
+```python
+from servicios.vencimientos import consultar_stock_detallado
+
+datos = consultar_stock_detallado()
+
+for total in datos["totales"]:
+    grupo = total["grupo"]
+    rh = total["rh"]
+    unidades = total["unidades"]
+    litros = total["litros"]
+    proximo_vencimiento = total["proximo_vencimiento"]
+```
+
+## Seguridad y consideraciones
+
+- Las credenciales del correo se almacenan localmente en .env.
+- No deben incluirse contraseñas ni información confidencial en el repositorio.
+- Los correos electrónicos de los donantes permanecen ocultos en la tabla de HU03.
+- El sistema requiere confirmación antes de iniciar el envío.
+- Las invitaciones reales solo deben enviarse a donantes que hayan autorizado recibir comunicaciones.
+- Antes de utilizar el envío con donantes reales, se deben completar las validaciones de consentimiento, vigencia de elegibilidad, prevención de duplicados y registro de envíos.
+- El envío mediante SMTP todavía requiere mejoras de rendimiento para convocatorias masivas.
+
+## Pruebas
+
+Para ejecutar toda la suite, corre ambos comandos desde la raíz del proyecto:
 
 ```powershell
 python -m unittest discover -s "tests/Sprint 1" -v
 python -m unittest discover -s "tests/Sprint 2" -v
-git diff --check
 ```
+
+Para ejecutar solo las pruebas de vencimientos (H6):
+
+```powershell
+python -m unittest discover -s "tests/Sprint 1" -p "test_vencimientos.py" -v
+```
+
+
+Las pruebas utilizan datos ficticios y bases temporales, sin modificar la base real. Las de H6 cubren persistencia, validaciones, cambios de mes y año, corte horario chileno, migración y actualización automática.
+
+Ejemplos de archivos de prueba por sprint:
+
+| Archivo | Qué verifica |
+|---------|--------------|
+| test_registro_donantes.py | Registro de donantes (HU01): persistencia, ID automático, y rechazo de nombre/apellido vacíos, fechas inválidas, peso no numérico o no positivo, email inválido, listas sin seleccionar, y rol no autorizado. |
+| test_elegibilidad.py | Búsqueda de donantes, registro y actualización de resultados (HU02), permisos e historial. |
+| test_habilitacion.py | H4: períodos de inhabilitación, rechazos que conservan el estado, candidatos vigentes, vencimiento de la restricción, historial y migración sobre una copia de la base temporal. |
+| test_pedir_donaciones.py | HU03: filtros, búsqueda, revalidación, confirmación y envío de correos (SMTP simulado, sin envíos reales). |
+| test_registro_donaciones.py | H5: registro de donaciones, límite de 450 cc, ubicación por grupo, inhabilitación por sexo, fechas de fin de mes, permisos y reversión ante errores. |
+| test_vencimientos.py | H6-T1: persistencia, validaciones, cambios de mes y año, corte horario chileno, migración y actualización automática. |
+| test_stock_vencimientos.py | H6-T2: pantallas de Stocks y panel "Próximos a expirar", actualización y temporizadores. |
+| test_integracion_h5_h6.py | Flujo completo H5 + H6: del formulario de donación al stock, vencimiento y estado Vencida. |
+| test_alertas_redistribucion.py | Alertas de sobreabastecimiento, sugerencias de redistribución y su pantalla. |
+| test_resultados_analisis.py (Sprint 2) | HU14: permisos, informes, correcciones, versiones, inhabilitación y reversión ante fallos. |
+
+Para ejecutar un solo archivo, selecciona su sprint y pasa su nombre con `-p`:
+
+```powershell
+python -m unittest discover -s "tests/Sprint 1" -p "test_registro_donaciones.py" -v
+```
+
+La prueba de migración de `test_habilitacion.py` copia la base temporal que crea en su preparación.
+
+El envío de correos debe probarse inicialmente con direcciones controladas por el equipo.
+
+## Dependencias
+
+Las dependencias externas del proyecto se encuentran en requirements.txt:
+
+- customtkinter>=5.2,<6: interfaz gráfica.
+- python-dotenv>=1.0,<2: lectura de variables de entorno.
+- tzdata>=2025.2: disponibilidad de la zona horaria America/Santiago en Windows.
+
+Otras bibliotecas utilizadas, como sqlite3, smtplib, email, os y pathlib, forman parte de la biblioteca estándar de Python.
+
+## Decisiones pendientes
+
+- *Vida útil de las unidades (VIDA_UTIL_DIAS):* actualmente es de 20 días, regla provisional heredada del proyecto. Podría ser de hasta 35 días; el equipo debe acordar y validar el valor definitivo.
+- *Reglas de donación:* confirmar con el equipo (y con la normativa aplicable) la espera por sexo (3 meses hombres, 4 meses mujeres), la cantidad máxima de 450 cc y el umbral de peso de 50 kg.
